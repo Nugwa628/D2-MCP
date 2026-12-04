@@ -1,0 +1,11 @@
+# Everything fetched or built: clones, caches, your game tables
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/

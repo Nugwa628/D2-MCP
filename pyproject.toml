@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "d2mcp"
+version = "0.1.0"
+description = "Diablo II modding tools as an MCP server: knowledge base, data tables, source code, decompiled binaries."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+    "mcp>=1.2,<2",
+    "aiohttp>=3.9",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+d2-mcp = "d2mcp.server:main"
+
+[project.urls]
+Repository = "https://github.com/diablo2org/D2-MCP"
+
+[tool.setuptools]
+packages = ["d2mcp"]
