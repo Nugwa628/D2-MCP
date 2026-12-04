@@ -1,8 +1,40 @@
-# D2-MCP
+<p align="center">
+  <img src="docs/img/logo.png" alt="D2-MCP" width="128">
+</p>
 
-Diablo II modding tools as an [MCP](https://modelcontextprotocol.io) server. It gives an assistant things to look up instead of guess: what a column in a data file does, what a row holds in each patch, where a function is defined in the game's reconstructed source, and what a patch's binary really does.
+<h1 align="center">D2-MCP</h1>
 
-It covers Legacy Diablo II (1.00 to 1.14d) and Diablo II: Resurrected, and every result says which one it's about.
+<p align="center">
+  <b>Diablo II modding tools as an open-source <a href="https://modelcontextprotocol.io">MCP</a> server.</b><br>
+  Give an assistant things to look up instead of guess, for Legacy Diablo II (1.00 to 1.14d) and Resurrected.
+</p>
+
+<p align="center">
+  <a href="#tools"><img alt="19 tools" src="https://img.shields.io/badge/tools-19-8f3131?style=for-the-badge"></a>
+  <a href="https://github.com/diablo2org/D2-MCP/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/diablo2org/D2-MCP?style=for-the-badge&color=e0731f"></a>
+  <a href="pyproject.toml"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776ab?style=for-the-badge"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge"></a>
+  <br>
+  <img alt="Legacy 1.00 to 1.14d, Resurrected" src="https://img.shields.io/badge/Legacy%201.00%E2%80%931.14d%20%C2%B7%20Resurrected-6e7681?style=for-the-badge">
+</p>
+
+<p align="center">
+  <a href="#install"><img alt="Get started with D2-MCP" src="https://img.shields.io/badge/%E2%96%B6%20Get%20started-D2--MCP-8f3131?style=for-the-badge&labelColor=5c0202" height="44"></a>
+</p>
+
+<p align="center">
+  <a href="#tools">Tools</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#run">Run</a> ·
+  <a href="#data">Data</a> ·
+  <a href="#use-the-tools-in-your-own-server">Use in your own server</a> ·
+  <a href="#add-a-source">Add a source</a> ·
+  <a href="#other-diablo-ii-mcp-servers">Other D2 MCP servers</a>
+</p>
+
+---
+
+It answers questions such as what a column in a data file does, what a row holds in each patch, where a function is defined in the game's reconstructed source, and what a patch's binary really does. Every result says which game version it's about.
 
 The repository holds code only. It ships no game files, data tables or site content: each group of tools fetches or reads its own data, as set out below.
 
