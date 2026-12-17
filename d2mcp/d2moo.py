@@ -14,6 +14,7 @@ Local, searchable copies of Diablo II source reconstructions:
 - d2-114d-codex (https://github.com/Nugwa628/d2-114d-codex), 1.14d research that builds on Legbreak's
   Iblis Codex. The specs are CC BY 4.0 and the Ghidra tools are MIT.
 - d2gamma (https://github.com/Nugwa628/d2gamma, MIT), a Rust reimplementation of Diablo II LoD 1.14d.
+- d2history (https://github.com/seperaGG/d2history), unofficial patch notes for 1.01 to 1.07 from d2hausos.
 - Diablo II: Resurrected modding (d2r_codebases, game="d2r"): D2RMM (olegbl/d2rmm, the mod manager: its ModAPI
   typings, docs and its notes on D2R's files), D2RMM's own mods (olegbl/d2rmm.mods, mod.js/mod.json only),
   D2R-vanilla (kainabel666/D2RVanillaFIles: unmodded 2.4-era data/global/ui/layouts, strings and data/hd items,
@@ -622,8 +623,16 @@ d2gamma = CodeBase(
     note="Diablo II LoD 1.14d. Cite Nugwa628's MIT-licensed Rust reimplementation as d2gamma.",
     pin="eaee24180a6ba85d130168d6cbdfac4a94a3845c",  # reviewed commit; move it in a PR to serve newer content
 )
+# Player-style patch notes for 1.01 to 1.07, written from d2hausos's rebuilt source: what each patch changed.
+d2history = CodeBase(
+    "d2history", "seperaGG/d2history", paths=("/unofficial_patch_notes/*.md", "/README.md"),
+    note="Unofficial patch notes for Diablo II 1.01 to 1.07, one file per patch, written from the byte-matching "
+         "d2hausos source (https://github.com/seperaGG/d2history): link the repo, don't add a credit line naming "
+         "the author, and say they are unofficial.",
+)
 codebases = {"d2moo": codebase, "redivivus": redivivus, "d2hausos": d2hausos, "pvpgn": pvpgn, "d2ds": d2ds,
-             "iblis-codex": iblis_codex, "d2-114d-codex": d2_114d_codex, "d2gamma": d2gamma}
+             "iblis-codex": iblis_codex, "d2-114d-codex": d2_114d_codex, "d2gamma": d2gamma,
+             "d2history": d2history}
 # Diablo II: Resurrected modding sources. game="d2r": the tools label each result as D2R, so answers don't mix
 # it up with Legacy.
 d2rmm = CodeBase("D2RMM", "olegbl/d2rmm", extensions=(".ts", ".tsx", ".js"), releases=True, game="d2r",

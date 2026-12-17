@@ -484,6 +484,8 @@ def _code_tools(codebases: dict[str, CodeBase]) -> list[Callable]:
         'd2ds' (jaenster's d2-dedicated-server, in Zig: headless d2gs for 1.06b to 1.14d, realmd, d2ingress).
         For 1.14d, 'iblis-codex' is Legbreak's byte-matching Game.exe reconstruction in C++, 'd2-114d-codex'
         has Nugwa628's research specs and Ghidra tools, and 'd2gamma' is Nugwa628's Rust reimplementation.
+        'd2history' has unofficial patch notes for 1.01 to 1.07 (unofficial_patch_notes/1.07.md...), written from
+        d2hausos's rebuilt source: start there for "what changed in patch X", then confirm in the code.
         The Diablo II: Resurrected sources (see search_code) work too, e.g. 'readJson' in 'd2rmm'."""
         cb = _code(source)
         hits = cb.find_symbol(name)
@@ -548,7 +550,8 @@ def _code_tools(codebases: dict[str, CodeBase]) -> list[Callable]:
         take the same version to read one.
         path: repo-relative, e.g. 'D2Game/AI' or 'D2Common/Skills.cpp' (find it with search_code first; '.' is the
         whole repo, usually too big). The diff is capped at 60 KB: when it's truncated, narrow the path to a subfolder
-        or file from the summary. Use it for "what changed between 1.00 and 1.01 in X". It's code reading only: say
+        or file from the summary. Use it for "what changed between 1.00 and 1.01 in X". For a patch's overview, read its
+        notes first (read_code 'unofficial_patch_notes/1.07.md', source='d2history'). It's code reading only: say
         which two versions you compared, link the compare page or the branches it gives, describe what the code does
         differently, and don't claim gameplay effects the diff doesn't show. Cite short snippets, never whole files."""
         cb = codebases.get(source)
