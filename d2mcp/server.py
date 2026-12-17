@@ -36,7 +36,7 @@ def instructions() -> str:
     return (
         "Tools for Diablo II modding and game-internals questions: diablo2.org (the Phrozen Keep knowledge base, the "
         "site's own pages and the download catalogue), the source code of D2MOO (1.10f game code), Redivivus (all of "
-        "1.14d), d2hausos (all of 1.00), PvPGN (the Battle.net/realm server) and d2-dedicated-server, Diablo II: "
+        "1.14d), d2hausos (all of 1.00 to 1.07), PvPGN (the Battle.net/realm server) and d2-dedicated-server, Diablo II: "
         "Resurrected modding sources (D2RMM and its mods, vanilla D2R JSON files, D2RLoader plugins, SpriteEdit, "
         "d2rai-toolkit's engine and format notes and Python modding tools; read_d2r_json), the game's data tables "
         "(.txt) by patch, Ghidra output of the game's binaries, and a calculator. For 1.14d, iblis-codex is "

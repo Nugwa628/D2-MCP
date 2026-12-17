@@ -424,7 +424,7 @@ def _gamedata_tools() -> list[Callable]:
 
 
 # ----------------------------------------------------------------------
-# Source code: D2MOO (1.10f game code), Redivivus (all of 1.14d), d2hausos (all of 1.00), PvPGN (the server) and more
+# Source code: D2MOO (1.10f game code), Redivivus (all of 1.14d), d2hausos (all of 1.00 to 1.07), PvPGN (the server) and more
 # ----------------------------------------------------------------------
 
 
@@ -479,7 +479,7 @@ def _code_tools(codebases: dict[str, CodeBase]) -> list[Callable]:
         'STATLIST_GetUnitStatUnsigned'. Returns file paths and line numbers, definitions first.
         source: 'd2moo' (1.10f game code: D2Common, D2Game; clean, well named) or 'redivivus' (all of 1.14d decompiled
         into C++: game code plus D2Client, D2Win, D2gfx, D2Sound, D2Net, Storm, Fog; names are reconstructions) or
-        'd2hausos' (seperaGG's decompilation of all of 1.00, every DLL and EXE, byte-matching; 1.00 only, link it, no credit line) or
+        'd2hausos' (seperaGG's byte-matching decompilation of every DLL and EXE: 1.00 by default, and 1.01 to 1.07 with search_code's and read_code's version; link it, no credit line) or
         'pvpgn' (PvPGN, the private Battle.net and D2 realm server: bnetd, d2cs, d2dbs, and its conf/ templates) or
         'd2ds' (jaenster's d2-dedicated-server, in Zig: headless d2gs for 1.06b to 1.14d, realmd, d2ingress).
         For 1.14d, 'iblis-codex' is Legbreak's byte-matching Game.exe reconstruction in C++, 'd2-114d-codex'
@@ -492,15 +492,22 @@ def _code_tools(codebases: dict[str, CodeBase]) -> list[Callable]:
         return _d2r_label(cb) + "\n".join(f"{h.kind}: {h.path}:{h.line}  {h.text}" for h in hits)
 
     @_doc
-    def search_code(query: str, path: str | None = None, source: Source = default) -> str:
+    def search_code(query: str, path: str | None = None, source: Source = default, version: str = "") -> str:
         """Search the source for lines containing every word of the query (case-insensitive), e.g. 'srvdofunc'.
         Use it for column names from the data files, partial identifiers and comments. path optionally filters, e.g.
         'D2Game/src/SKILLS' (D2MOO), 'D2Client/UI' (Redivivus), 'src/d2cs' (PvPGN), 'apps/realmd' (d2ds) or
         'Layouts' (d2r-vanilla). Sources are as for find_symbol. For 1.14d, try 'Source/' in 'iblis-codex',
         'specs/data' in 'd2-114d-codex' for TSV field layouts (also specs for formats, items, treasure, combat
         and monsters), or 'crates/' in 'd2gamma' for Rust. Cite d2gamma as a reimplementation.
+        version: for 'd2hausos' only, the patch to search: 'v1.00' (the default) to 'v1.07' (see compare_versions).
         Returns up to 40 file:line hits."""
         cb = _code(source)
+        if version.strip():
+            hits = _versioned(cb, version.strip()).version_search(version.strip(), query, path or None)
+            head = f"[{cb.name} {version.strip()}]\n"
+            if not hits:
+                return head + "No lines matched. Try fewer words, or another spelling."
+            return head + "\n".join(f"{h.path}:{h.line}  {h.text}" for h in hits)
         hits = cb.search(query, path or None)
         if not hits:
             return _d2r_label(cb) + "No lines matched. Try fewer words, or another spelling." + _pulls_note(cb, query=query)
@@ -510,21 +517,35 @@ def _code_tools(codebases: dict[str, CodeBase]) -> list[Callable]:
         _add_doc(search_code, D2R_SOURCES_DOC)
 
     @_doc
-    def read_code(path: str, start: int, end: int | None = None, source: Source = default) -> str:
+    def read_code(path: str, start: int, end: int | None = None, source: Source = default, version: str = "") -> str:
         """Read lines of a source file, research spec or modding note, numbered, with a GitHub permalink to cite.
         Up to 300 lines per call.
-        Start a little above a hit for context. source: the one the path came from, as for find_symbol and search_code."""
+        Start a little above a hit for context. source: the one the path came from, as for find_symbol and search_code.
+        version: as for search_code ('d2hausos' only); give the same one the hit came from."""
         cb = _code(source)
+        if version.strip():
+            v = version.strip()
+            path, body, start, end, total = _versioned(cb, v).version_read(v, path, start, end)
+            return f"[{cb.name} {v}]\n{path} (lines {start}-{end} of {total})\nlink: {cb.version_url(v, path, start, end)}\n\n{body}"
         path, body, start, end, total = cb.read(path, start, end)
         return f"{_d2r_label(cb)}{path} (lines {start}-{end} of {total})\nlink: {cb.url(path, start, end)}{_pulls_note(cb, {path})}\n\n{body}"
 
     versioned = tuple(k for k, cb in codebases.items() if cb.versions)
 
+    def _versioned(cb, version: str):
+        if not cb.versions:
+            raise ValueError(f"Only {', '.join(versioned) or 'no source'} has versions; leave version empty for {cb.name}.")
+        if version not in cb.versions:
+            raise ValueError(f"Unknown version. {cb.name} has: {', '.join(cb.versions)}.")
+        return cb
+
     @_doc
     async def compare_versions(source: str, path: str, from_version: str, to_version: str) -> str:
         """What changed in the code between two patches: a git diff of a file or folder between version branches,
         a per-file summary first, then the changes, ignoring whitespace and #line directives. Only 'd2hausos'
-        (seperaGG's byte-matching decompilation) has versions: 'v1.00', 'v1.01', 'v1.02', 'v1.03', one branch each.
+        (seperaGG's byte-matching decompilation) has versions: 'v1.00' to 'v1.07' ('v1.00', 'v1.01', 'v1.02', 'v1.03',
+        'v1.04b', 'v1.04c', 'v1.05', 'v1.05b', 'v1.06', 'v1.06b', 'v1.07'), one branch each; search_code and read_code
+        take the same version to read one.
         path: repo-relative, e.g. 'D2Game/AI' or 'D2Common/Skills.cpp' (find it with search_code first; '.' is the
         whole repo, usually too big). The diff is capped at 60 KB: when it's truncated, narrow the path to a subfolder
         or file from the summary. Use it for "what changed between 1.00 and 1.01 in X". It's code reading only: say

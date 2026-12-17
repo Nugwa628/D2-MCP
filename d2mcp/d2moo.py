@@ -297,6 +297,71 @@ class CodeBase:
             text = text[:text.rfind("\n") + 1] + note.format(len(patch) // 1024, max_bytes // 1024)
         return summary + "\n\n" + text
 
+    def _version_git(self, version: str, *args: str) -> bytes:
+        """Run git on a version branch of the clone; ValueError with a message for the user when it can't."""
+        if version not in self.versions:
+            raise ValueError(f"{self.name} has versions {', '.join(self.versions) or '(none)'}.")
+        if not shutil.which("git") or not (self.clone_dir / ".git").exists():
+            raise ValueError(f"The {self.name} versions need its git clone, which isn't on this host.")
+        try:
+            r = subprocess.run(["git", "--no-pager", *args], cwd=self.clone_dir, capture_output=True,
+                               timeout=DIFF_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise ValueError("That took too long. Narrow it with a path.") from None
+        if r.returncode > 1:  # 1 is git grep's "no match"
+            err = r.stderr.decode(errors="replace").strip()
+            if "unknown revision" in err or "invalid object name" in err or "bad revision" in err:
+                raise ValueError(f"{version} isn't downloaded yet (the daily update fetches it). Try again later.")
+            raise ValueError(f"git failed: {err[:300]}")
+        return r.stdout
+
+    def version_search(self, version: str, text: str, path_filter: str | None = None, limit: int = 40) -> list[Hit]:
+        """search() on a version branch, read from git instead of the loaded copy (which is the default branch)."""
+        words = [w for w in text.split() if w]
+        if not words:
+            return []
+        ref = f"refs/remotes/origin/{version}"
+        args = ["grep", "-n", "-I", "-i", "-F", "--no-color", "--full-name"]
+        for i, w in enumerate(words):
+            args += (["--and"] if i else []) + ["-e", w]
+        out = self._version_git(version, *args, ref, "--").decode(errors="replace")
+        f = (path_filter or "").lower().strip("/")
+        found: list[Hit] = []
+        for line in out.splitlines():
+            parts = line.split(":", 3)  # <ref>:<path>:<line>:<text>
+            if len(parts) < 4 or not parts[2].isdigit():
+                continue
+            path = parts[1]
+            if f and f not in path.lower():
+                continue
+            found.append(Hit(path, int(parts[2]), parts[3].strip()[:200]))
+        found.sort(key=lambda h: (self._is_low_priority(h.path), h.path, h.line))
+        return found[:limit]
+
+    def version_read(self, version: str, path: str, start: int = 1, end: int | None = None,
+                     max_lines: int = 300) -> tuple[str, str, int, int, int]:
+        """read() on a version branch. Returns (path, text, start, end, total lines)."""
+        path = path.strip().lstrip("/")
+        ref = f"refs/remotes/origin/{version}"
+        names = self._version_git(version, "ls-tree", "-r", "--name-only", "--full-tree", ref).decode(errors="replace")
+        names = names.splitlines()
+        if path not in names:
+            matches = [p for p in names if p.endswith("/" + path)] or [p for p in names if p.lower().endswith(path.lower())]
+            if len(matches) != 1:
+                raise ValueError(f"No file '{path}' in {version}." + (
+                    f" Did you mean: {', '.join(matches[:8])}" if matches else " Use search_code with this version to find it."))
+            path = matches[0]
+        lines = self._version_git(version, "--literal-pathspecs", "show", f"{ref}:{path}").decode(errors="replace").splitlines()
+        start = max(1, start)
+        end = min(len(lines), end or start + max_lines - 1, start + max_lines - 1)
+        body = "\n".join(f"{i:>5}  {lines[i - 1]}" for i in range(start, end + 1))
+        return path, body, start, end, len(lines)
+
+    def version_url(self, version: str, path: str, start: int | None = None, end: int | None = None) -> str:
+        """A link to path on a version branch (branches move rarely; their tips are what we read)."""
+        anchor = f"#L{start}" + (f"-L{end}" if end and end != start else "") if start else ""
+        return f"{self.web_url}/blob/{version}/{urllib.parse.quote(path)}{anchor}"
+
     def _sync_releases(self) -> None:
         """Fetch the latest release notes into RELEASES.md (newest first); on failure keep the cached ones."""
         try:
@@ -529,9 +594,12 @@ redivivus = CodeBase(
 # 1.00 only, so the tools say so on every result. Permalinks are the credit: its author asked for no sign-off by name.
 d2hausos = CodeBase(
     "d2hausos", "seperaGG/d2hausos", low_priority=("tools/",), extensions=(".def", ".rc", ".mc"),
-    versions=("v1.00", "v1.01", "v1.02", "v1.03"),  # one branch per patch; main is 1.00 (compare_versions)
-    note="Diablo II 1.00, byte-matching decompilation (https://github.com/seperaGG/d2hausos): link the repo, don't "
-         "add a credit line naming the author, and don't take it for a later version.",
+    # One branch per patch; main is 1.00. compare_versions diffs them, and search_code / read_code read any of them
+    # through git (no extra copy in memory).
+    versions=("v1.00", "v1.01", "v1.02", "v1.03", "v1.04b", "v1.04c", "v1.05", "v1.05b", "v1.06", "v1.06b", "v1.07"),
+    note="Diablo II 1.00 (main; pass version for v1.01 to v1.07), byte-matching decompilation "
+         "(https://github.com/seperaGG/d2hausos): link the repo, don't add a credit line naming the author, and say "
+         "which version a result is from.",
 )
 pvpgn = CodeBase("PvPGN", "pvpgn/pvpgn-server", low_priority=("lib/", "src/json/", "src/compat/", "src/win32/"))
 d2ds = CodeBase("d2-dedicated-server", "jaenster/d2-dedicated-server", low_priority=("test/", "examples/", "webui/", "docs/"))
