@@ -1,4 +1,5 @@
 """search_code / read_code on a version branch: read from git, not the loaded default branch."""
+import asyncio
 import subprocess
 
 import pytest
@@ -48,3 +49,14 @@ def test_read_finds_the_file_by_its_name_and_links_the_branch(source):
 def test_unknown_version_is_refused(source):
     with pytest.raises(ValueError, match="v1.00, v1.07"):
         source.version_search("v1.08", "x")
+
+
+def test_restart_fetches_a_version_branch_added_since_the_last_update(source, tmp_path):
+    source.versions = ("v1.00",)
+    assert asyncio.run(source._missing_versions()) == []
+    _git(tmp_path / "origin", "branch", "v1.08")
+    source.versions = ("v1.00", "v1.08")
+    assert asyncio.run(source._missing_versions()) == ["v1.08"]
+    asyncio.run(source.load_local())
+    assert asyncio.run(source._missing_versions()) == []
+    assert source.version_search("v1.08", "return 107")

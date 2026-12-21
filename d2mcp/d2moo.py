@@ -434,8 +434,9 @@ class CodeBase:
         return self.clone_dir.is_dir() and {p.name for p in self.clone_dir.iterdir()} == {".git"}
 
     async def load_local(self) -> None:
-        """Load the copy on disk without fetching anything: what a restart does. A clone cut off part-way is
-        cloned again now, since the next scheduled refresh could be a day away."""
+        """Load the copy on disk without fetching anything: what a restart does. Two exceptions, since the
+        next scheduled refresh could be a day away: a clone cut off part-way is cloned again now, and version branches
+        the clone doesn't have yet are fetched."""
         if self._half_cloned():
             log.warning("%s clone is incomplete (no files checked out); cloning it again", self.name)
             await asyncio.to_thread(shutil.rmtree, self.clone_dir, True)
@@ -447,6 +448,17 @@ class CodeBase:
             await asyncio.to_thread(self._load)
         if self.track_pulls:
             await asyncio.to_thread(self._load_pulls)
+        if await self._missing_versions():
+            await self._sync_versions()
+
+    async def _missing_versions(self) -> list[str]:
+        """Version branches the clone doesn't have yet: ones added to `versions` since its last update."""
+        if not self.versions or not shutil.which("git") or not (self.clone_dir / ".git").exists():
+            return []
+        code, out = await _git("for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin",
+                               cwd=self.clone_dir)
+        have = set(out.split()) if not code else set()
+        return [v for v in self.versions if v not in have]
 
     def _load_pulls(self) -> None:
         try:
