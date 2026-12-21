@@ -14,7 +14,7 @@ Local, searchable copies of Diablo II source reconstructions:
 - d2-114d-codex (https://github.com/Nugwa628/d2-114d-codex), 1.14d research that builds on Legbreak's
   Iblis Codex. The specs are CC BY 4.0 and the Ghidra tools are MIT.
 - d2gamma (https://github.com/Nugwa628/d2gamma, MIT), a Rust reimplementation of Diablo II LoD 1.14d.
-- d2history (https://github.com/seperaGG/d2history), unofficial patch notes for 1.01 to 1.07 from d2hausos.
+- d2history (https://github.com/seperaGG/d2history), unofficial patch notes for 1.01 to 1.08 from d2hausos.
 - Diablo II: Resurrected modding (d2r_codebases, game="d2r"): D2RMM (olegbl/d2rmm, the mod manager: its ModAPI
   typings, docs and its notes on D2R's files), D2RMM's own mods (olegbl/d2rmm.mods, mod.js/mod.json only),
   D2R-vanilla (kainabel666/D2RVanillaFIles: unmodded 2.4-era data/global/ui/layouts, strings and data/hd items,
@@ -597,8 +597,8 @@ d2hausos = CodeBase(
     "d2hausos", "seperaGG/d2hausos", low_priority=("tools/",), extensions=(".def", ".rc", ".mc"),
     # One branch per patch; main is 1.00. compare_versions diffs them, and search_code / read_code read any of them
     # through git (no extra copy in memory).
-    versions=("v1.00", "v1.01", "v1.02", "v1.03", "v1.04b", "v1.04c", "v1.05", "v1.05b", "v1.06", "v1.06b", "v1.07"),
-    note="Diablo II 1.00 (main; pass version for v1.01 to v1.07), byte-matching decompilation "
+    versions=("v1.00", "v1.01", "v1.02", "v1.03", "v1.04b", "v1.04c", "v1.05", "v1.05b", "v1.06", "v1.06b", "v1.07", "v1.08"),
+    note="Diablo II 1.00 (main; pass version for v1.01 to v1.08), byte-matching decompilation "
          "(https://github.com/seperaGG/d2hausos): link the repo, don't add a credit line naming the author, and say "
          "which version a result is from.",
 )
@@ -623,10 +623,10 @@ d2gamma = CodeBase(
     note="Diablo II LoD 1.14d. Cite Nugwa628's MIT-licensed Rust reimplementation as d2gamma.",
     pin="eaee24180a6ba85d130168d6cbdfac4a94a3845c",  # reviewed commit; move it in a PR to serve newer content
 )
-# Player-style patch notes for 1.01 to 1.07, written from d2hausos's rebuilt source: what each patch changed.
+# Player-style patch notes for 1.01 to 1.08, written from d2hausos's rebuilt source: what each patch changed.
 d2history = CodeBase(
     "d2history", "seperaGG/d2history", paths=("/unofficial_patch_notes/*.md", "/README.md"),
-    note="Unofficial patch notes for Diablo II 1.01 to 1.07, one file per patch, written from the byte-matching "
+    note="Unofficial patch notes for Diablo II 1.01 to 1.08, one file per patch, written from the byte-matching "
          "d2hausos source (https://github.com/seperaGG/d2history): link the repo, don't add a credit line naming "
          "the author, and say they are unofficial.",
 )
