@@ -424,7 +424,7 @@ def _gamedata_tools() -> list[Callable]:
 
 
 # ----------------------------------------------------------------------
-# Source code: D2MOO (1.10f game code), Redivivus (all of 1.14d), d2hausos (all of 1.00 to 1.08), PvPGN (the server) and more
+# Source code: D2MOO (1.10f game code), Redivivus (all of 1.14d), d2hausos (all of 1.00 to 1.09d), PvPGN (the server) and more
 # ----------------------------------------------------------------------
 
 
@@ -479,12 +479,12 @@ def _code_tools(codebases: dict[str, CodeBase]) -> list[Callable]:
         'STATLIST_GetUnitStatUnsigned'. Returns file paths and line numbers, definitions first.
         source: 'd2moo' (1.10f game code: D2Common, D2Game; clean, well named) or 'redivivus' (all of 1.14d decompiled
         into C++: game code plus D2Client, D2Win, D2gfx, D2Sound, D2Net, Storm, Fog; names are reconstructions) or
-        'd2hausos' (seperaGG's byte-matching decompilation of every DLL and EXE: 1.00 by default, and 1.01 to 1.08 with search_code's and read_code's version; link it, no credit line) or
+        'd2hausos' (seperaGG's byte-matching decompilation of every DLL and EXE: 1.00 by default, and 1.01 to 1.09d with search_code's and read_code's version; link it, no credit line) or
         'pvpgn' (PvPGN, the private Battle.net and D2 realm server: bnetd, d2cs, d2dbs, and its conf/ templates) or
         'd2ds' (jaenster's d2-dedicated-server, in Zig: headless d2gs for 1.06b to 1.14d, realmd, d2ingress).
         For 1.14d, 'iblis-codex' is Legbreak's byte-matching Game.exe reconstruction in C++, 'd2-114d-codex'
         has Nugwa628's research specs and Ghidra tools, and 'd2gamma' is Nugwa628's Rust reimplementation.
-        'd2history' has unofficial patch notes for 1.01 to 1.08 (unofficial_patch_notes/1.08.md...), written from
+        'd2history' has unofficial patch notes for 1.01 to 1.09d (unofficial_patch_notes/1.09d.md...), written from
         d2hausos's rebuilt source: start there for "what changed in patch X", then confirm in the code.
         The Diablo II: Resurrected sources (see search_code) work too, e.g. 'readJson' in 'd2rmm'."""
         cb = _code(source)
@@ -501,7 +501,7 @@ def _code_tools(codebases: dict[str, CodeBase]) -> list[Callable]:
         'Layouts' (d2r-vanilla). Sources are as for find_symbol. For 1.14d, try 'Source/' in 'iblis-codex',
         'specs/data' in 'd2-114d-codex' for TSV field layouts (also specs for formats, items, treasure, combat
         and monsters), or 'crates/' in 'd2gamma' for Rust. Cite d2gamma as a reimplementation.
-        version: for 'd2hausos' only, the patch to search: 'v1.00' (the default) to 'v1.08' (see compare_versions).
+        version: for 'd2hausos' only, the patch to search: 'v1.00' (the default) to 'v1.09d' (see compare_versions).
         Returns up to 40 file:line hits."""
         cb = _code(source)
         if version.strip():
@@ -545,13 +545,13 @@ def _code_tools(codebases: dict[str, CodeBase]) -> list[Callable]:
     async def compare_versions(source: str, path: str, from_version: str, to_version: str) -> str:
         """What changed in the code between two patches: a git diff of a file or folder between version branches,
         a per-file summary first, then the changes, ignoring whitespace and #line directives. Only 'd2hausos'
-        (seperaGG's byte-matching decompilation) has versions: 'v1.00' to 'v1.08' ('v1.00', 'v1.01', 'v1.02', 'v1.03',
-        'v1.04b', 'v1.04c', 'v1.05', 'v1.05b', 'v1.06', 'v1.06b', 'v1.07', 'v1.08'), one branch each; search_code and read_code
+        (seperaGG's byte-matching decompilation) has versions: 'v1.00' to 'v1.09d' ('v1.00', 'v1.01', 'v1.02', 'v1.03',
+        'v1.04b', 'v1.04c', 'v1.05', 'v1.05b', 'v1.06', 'v1.06b', 'v1.07', 'v1.08', 'v1.09', 'v1.09b', 'v1.09d'), one branch each; search_code and read_code
         take the same version to read one.
         path: repo-relative, e.g. 'D2Game/AI' or 'D2Common/Skills.cpp' (find it with search_code first; '.' is the
         whole repo, usually too big). The diff is capped at 60 KB: when it's truncated, narrow the path to a subfolder
         or file from the summary. Use it for "what changed between 1.00 and 1.01 in X". For a patch's overview, read its
-        notes first (read_code 'unofficial_patch_notes/1.08.md', source='d2history'). It's code reading only: say
+        notes first (read_code 'unofficial_patch_notes/1.09d.md', source='d2history'). It's code reading only: say
         which two versions you compared, link the compare page or the branches it gives, describe what the code does
         differently, and don't claim gameplay effects the diff doesn't show. Cite short snippets, never whole files."""
         cb = codebases.get(source)
