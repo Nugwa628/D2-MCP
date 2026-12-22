@@ -31,7 +31,7 @@ from .library import format_bytes, library
 CORE_GROUPS = ("knowledge", "gamedata", "code", "decomp", "calc")
 # Further groups live in their own modules, d2mcp/tools_<group>.py, each exporting tools() -> list of functions.
 # One that is present is a group; this is the order they register in, and any other tools_*.py follows by name.
-_EXTRA_ORDER = ("modcheck", "archives", "sprites", "dropcalc", "breakpoints", "internals", "saves")
+_EXTRA_ORDER = ("modcheck", "archives", "sprites", "dropcalc", "breakpoints", "internals", "saves", "crashlog")
 
 
 def _extra_groups() -> tuple[str, ...]:

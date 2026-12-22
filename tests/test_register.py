@@ -34,6 +34,7 @@ TOOLS = [
     "frame_breakpoints", "attack_speed",
     "function_across_versions", "function_fingerprint", "function_index_status",
     "inspect_save",
+    "analyze_crash_log",
 ]
 
 
