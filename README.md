@@ -184,6 +184,10 @@ Settings are environment variables:
 
 The server starts with no data at all. A tool whose data is missing says it isn't set up.
 
+### Agent skill (`SKILL.md`)
+
+An optional agent skill is included at [skills/d2-mcp/SKILL.md](skills/d2-mcp/SKILL.md). Copying `skills/d2-mcp` into your assistant's skills directory (for example `~/.claude/skills/d2-mcp` or `.claude/skills/d2-mcp`) reminds the assistant across conversations and compactions to use D2-MCP's archive, table, sprite and code tools instead of writing ad-hoc extraction scripts.
+
 ## Host it
 
 `--http` serves the same tools over HTTP (MCP's streamable HTTP transport, at `/mcp`), so people can add the server by URL with nothing to install:
