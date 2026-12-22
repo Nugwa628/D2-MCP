@@ -29,7 +29,7 @@ TOOLS = [
     "mod_changes", "lint_tables",
     "mpq_list", "mpq_read", "mpq_extract", "mpq_create", "read_strings", "tbl_to_json", "json_to_tbl", "check_strings",
     "bin_table_info", "read_bin_table",
-    "sprite_info", "sprite_to_png", "png_to_dc6", "png_to_dcc",
+    "sprite_info", "sprite_to_png", "cof_to_png", "png_to_dc6", "png_to_dcc",
     "drop_chances", "monster_stats", "item_affixes", "hit_chance",
     "frame_breakpoints", "attack_speed",
     "function_across_versions", "function_fingerprint", "function_index_status",

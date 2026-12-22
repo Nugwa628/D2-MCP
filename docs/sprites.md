@@ -2,6 +2,7 @@
 
 - `sprite_info`: what a DC6 or COF holds: directions, frames, every frame's size and offsets, bounds; a COF's layers, speed, triggers and draw order; warnings (DC6 frames over 256 px, unusual termination bytes, damaged data, frame counts that disagree with a COF).
 - `sprite_to_png`: decode a DC6 to PNG with transparency: one frame, a sheet of one direction or of all of them, or a file per frame; optionally through a colour-shift table (item and monster tints).
+- `cof_to_png`: composite a COF animation's component layers (DCC/DC6) in COF draw order into one frame or a horizontal frame sheet PNG.
 - `png_to_dc6`: encode PNG frames or a sheet as a DC6, matching colours to the nearest palette entries; refuses frames over 256 px unless told otherwise.
 
 DCC files (character, monster, missile and object animations) are handled by a separate module, described in [sprites_dcc.md](sprites_dcc.md). A build without it answers "DCC support isn't included in this build" for a `.dcc` file, and everything on this page works the same.

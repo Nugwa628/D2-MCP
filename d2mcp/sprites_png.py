@@ -159,6 +159,24 @@ def split_sheet(image, columns: int, rows: int) -> list:
     return [image.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)) for r in range(rows) for c in range(columns)]
 
 
+def compose_frames(ordered_frames: list[Frame], palette: list[tuple[int, int, int]],
+                   shift: bytes | None = None, box: tuple[int, int, int, int] | None = None):
+    """Composite several frames back to front onto one transparent RGBA canvas aligned by their offsets.
+    box: optional (left, top, right, bottom) canvas bounds; defaults to bounds(ordered_frames)."""
+    from PIL import Image
+
+    non_empty = [f for f in ordered_frames if f.width and f.height]
+    left, top, right, bottom = box if box is not None else bounds(non_empty)
+    cw, ch = max(1, right - left), max(1, bottom - top)
+    if cw * ch > MAX_PIXELS:
+        raise SpriteError(f"The composite frame would be {cw}x{ch} px; that's more than this writes.")
+    canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    for f in non_empty:
+        layer = render_frame(f, palette, shift)
+        canvas.alpha_composite(layer, (f.left - left, f.top - top))
+    return canvas, (left, top, right, bottom)
+
+
 def trimmed(frame: Frame) -> Frame:
     """The frame cut down to its opaque pixels, with the offsets moved so it's drawn in the same place. A frame
     with none becomes a single transparent pixel."""

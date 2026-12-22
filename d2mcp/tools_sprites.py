@@ -209,6 +209,67 @@ def _match_text(stats: sprites_png.MatchStats) -> str:
     return "; ".join(parts) + "."
 
 
+def _resolve_cof_layer(cof_path: Path, layer, armor: str, overrides: dict[str, str]) -> Path | None:
+    """Locate the DCC or DC6 file for one COF layer, from overrides or standard D2 token folders."""
+    code = layer.name.upper()
+    if code in overrides:
+        raw = overrides[code].strip()
+        if not raw:
+            return None
+        p = Path(raw).expanduser()
+        if not p.is_file():
+            raise SpriteError(f"Component override for {code} does not exist: {p}")
+        return p
+
+    stem = cof_path.stem
+    if len(stem) < 4:
+        return None
+    token, mode = stem[:2], stem[2:4]
+    wclass = layer.weapon_class.strip() or (stem[4:] if len(stem) > 4 else "hth")
+    token_dir = cof_path.parent.parent if cof_path.parent.name.lower() == "cof" else cof_path.parent
+    comp_dir = _child(token_dir, code) or token_dir
+
+    variants = []
+    if armor:
+        variants.append(armor)
+    if armor.lower() != "lit":
+        variants.append("lit")
+    for var in variants:
+        for ext in ("dcc", "dc6"):
+            found = _child(comp_dir, f"{token}{code}{var}{mode}{wclass}.{ext}")
+            if found and found.is_file():
+                return found
+
+    # Fallback: any armour/variant code matching <token><comp>*<mode><wclass>.{dcc,dc6} in comp_dir.
+    prefix = f"{token}{code}".lower()
+    suffixes = (f"{mode}{wclass}.dcc".lower(), f"{mode}{wclass}.dc6".lower())
+    try:
+        for child in sorted(comp_dir.iterdir(), key=lambda c: c.name.lower()):
+            nm = child.name.lower()
+            if child.is_file() and nm.startswith(prefix) and nm.endswith(suffixes):
+                return child
+    except OSError:
+        pass
+    return None
+
+
+def _decode_layer_direction(layer_path: Path, direction: int) -> list[Frame]:
+    kind, data = _load(str(layer_path))
+    if kind == "dc6":
+        sprite = sprites.decode_dc6(data)
+        if not 0 <= direction < len(sprite.directions):
+            raise SpriteError(f"{layer_path.name} has {len(sprite.directions)} direction(s); no direction {direction}.")
+        return sprite.directions[direction]
+    if kind == "dcc":
+        if sprites_dcc is None:
+            raise SpriteError(NO_DCC)
+        info = sprites_dcc.parse_dcc(data)
+        if not 0 <= direction < len(info.directions):
+            raise SpriteError(f"{layer_path.name} has {len(info.directions)} direction(s); no direction {direction}.")
+        return sprites_dcc.decode_dcc(data, [direction]).directions[0]
+    raise SpriteError(f"{layer_path.name} is not a DC6 or DCC sprite.")
+
+
 def _doc(f):
     """The docstring as it reads on a module-level function, as tools.py does for its nested tools."""
     lines = inspect.cleandoc(f.__doc__).split("\n")
@@ -296,7 +357,7 @@ def tools() -> list[Callable]:
                 return "scale is 1 to 8."
             kind, data = _load(path)
             if kind == "cof":
-                return "A COF holds no pictures: it lists an animation's layers. Use sprite_info on it, and decode the DCC files of its layers."
+                return "A COF holds no pictures on its own: use sprite_info to inspect its layers, or cof_to_png to composite its component sprites into a PNG."
             if kind == "dcc" and sprites_dcc is None:
                 return NO_DCC
             colours, palette_path = _palette(palette, palette_dir)
@@ -450,8 +511,100 @@ def tools() -> list[Callable]:
         except Exception as e:
             return f"Couldn't encode the DCC: {e}"
 
+    @_doc
+    def cof_to_png(path: str, out: str, palette: str, direction: int = 0, frame: int | None = None,
+                   armor: str = "lit", components: dict[str, str] | None = None, scale: int = 1,
+                   palette_dir: str | None = None, colormap: str | None = None, colormap_index: int = 0,
+                   overwrite: bool = False) -> str:
+        """Composite a Legacy Diablo II COF animation's component layers (DCC/DC6) in COF draw order into a PNG
+        with transparency. path: the .cof file on disk. out: the .png to write (its folder must exist). palette,
+        palette_dir, colormap, colormap_index, scale, overwrite: as for sprite_to_png.
+        direction: 0-based direction index (default 0). frame: 0-based frame index; omit to write a horizontal sheet
+        of every frame in that direction, all sharing one aligned cell box.
+        armor: 3-letter armour/variant code used when looking up component files under the COF's token folder (default
+        'lit', e.g. <token>/TR/<token>TRlit<mode><wclass>.dcc). components: optional map of component code ('HD',
+        'TR', 'RH', ...) to an explicit .dcc/.dc6 path on disk (or '' to skip a layer). Needs Pillow."""
+        if not sprites_png.available():
+            return sprites_png.MISSING
+        try:
+            if not 1 <= scale <= 8:
+                return "scale is 1 to 8."
+            kind, data = _load(path)
+            if kind != "cof":
+                return f"{Path(path).name} is a {kind.upper()} file, not a COF; use sprite_to_png."
+            cof = sprites.parse_cof(data)
+            if not 0 <= direction < cof.directions:
+                return f"The COF has directions 0 to {cof.directions - 1}; there's no direction {direction}."
+            if frame is not None and not 0 <= frame < cof.frames_per_direction:
+                return f"The COF has frames 0 to {cof.frames_per_direction - 1}; there's no frame {frame}."
+            colours, palette_path = _palette(palette, palette_dir)
+            shift = _shift(colormap, colormap_index)
+
+            overrides = {k.strip().upper(): v for k, v in (components or {}).items()}
+            cof_path = Path(path).expanduser()
+            by_comp: dict[int, list[Frame]] = {}
+            loaded_sources: list[str] = [path]
+            drawn_names: list[str] = []
+            missing_names: list[str] = []
+            for layer in cof.layers:
+                lp = _resolve_cof_layer(cof_path, layer, armor, overrides)
+                if lp is None:
+                    missing_names.append(layer.name)
+                    continue
+                by_comp[layer.component] = _decode_layer_direction(lp, direction)
+                loaded_sources.append(str(lp))
+                drawn_names.append(f"{layer.name}={lp.name}")
+
+            if not by_comp:
+                return (f"No component sprites found for {cof_path.name} (looked for {', '.join(missing_names)}). "
+                        "Keep the COF inside its token folder (e.g. <token>/COF/<name>.cof beside <token>/TR/...), "
+                        "or pass components={'TR': '/path/to/file.dcc'}.")
+
+            frame_indices = [frame] if frame is not None else list(range(cof.frames_per_direction))
+            all_frames: list[Frame] = []
+            per_frame_ordered: list[list[Frame]] = []
+            for fi in frame_indices:
+                ordered: list[Frame] = []
+                for comp in cof.draw_order(direction, fi):
+                    comp_frames = by_comp.get(comp)
+                    if comp_frames and fi < len(comp_frames):
+                        ordered.append(comp_frames[fi])
+                per_frame_ordered.append(ordered)
+                all_frames.extend(f for f in ordered if f.width and f.height)
+
+            if not all_frames:
+                return f"All resolved layers for {cof_path.name} direction {direction} are empty."
+
+            box = sprites.bounds(all_frames)
+            target = _out_path(out, overwrite, loaded_sources)
+            if len(frame_indices) == 1:
+                canvas, _ = sprites_png.compose_frames(per_frame_ordered[0], colours, shift, box=box)
+                image = sprites_png.scaled(canvas, scale)
+                target.write_bytes(sprites_png.png_bytes(image))
+                shape = f"direction {direction} frame {frame_indices[0]}, {canvas.width}x{canvas.height} px"
+            else:
+                from PIL import Image
+
+                cw, ch = max(1, box[2] - box[0]), max(1, box[3] - box[1])
+                if cw * len(frame_indices) * ch * scale * scale > sprites_png.MAX_PIXELS:
+                    return f"The sheet would be {cw * len(frame_indices) * scale}x{ch * scale} px; ask for one frame or smaller scale."
+                sheet_img = Image.new("RGBA", (cw * len(frame_indices), ch), (0, 0, 0, 0))
+                for col, ordered in enumerate(per_frame_ordered):
+                    cell, _ = sprites_png.compose_frames(ordered, colours, shift, box=box)
+                    sheet_img.paste(cell, (col * cw, 0))
+                image = sprites_png.scaled(sheet_img, scale)
+                target.write_bytes(sprites_png.png_bytes(image))
+                shape = (f"direction {direction} sheet ({len(frame_indices)} frames, cells {cw}x{ch} px, "
+                         f"{image.width}x{image.height} px)")
+
+            miss_note = f" Missing layers: {', '.join(missing_names)}." if missing_names else ""
+            return (f"Wrote {target}: {shape} from {cof_path.name} (layers: {', '.join(drawn_names)}).{miss_note} "
+                    f"Bounds {_box_text(box)}. Palette {palette_path}. {NOTE}")
+        except Exception as e:
+            return f"Couldn't composite the COF: {e}"
+
     if sprites_dcc is None:
-        for f in (sprite_info, sprite_to_png):
+        for f in (sprite_info, sprite_to_png, cof_to_png):
             f.__doc__ += "\n    This build has no DCC support: DC6 and COF files only, and there is no png_to_dcc."
-        return [sprite_info, sprite_to_png, png_to_dc6]
-    return [sprite_info, sprite_to_png, png_to_dc6, png_to_dcc]
+        return [sprite_info, sprite_to_png, cof_to_png, png_to_dc6]
+    return [sprite_info, sprite_to_png, cof_to_png, png_to_dc6, png_to_dcc]

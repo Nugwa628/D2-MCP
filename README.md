@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="#tools"><img alt="45 tools" src="https://img.shields.io/badge/tools-45-8f3131?style=for-the-badge"></a>
+  <a href="#tools"><img alt="46 tools" src="https://img.shields.io/badge/tools-46-8f3131?style=for-the-badge"></a>
   <a href="https://github.com/diablo2org/D2-MCP/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/diablo2org/D2-MCP?style=for-the-badge&color=e0731f"></a>
   <a href="pyproject.toml"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776ab?style=for-the-badge"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge"></a>
@@ -109,6 +109,7 @@ It offers every tool below except the mod check, archive, sprite and save tools,
 
 - `sprite_info`: what a sprite or COF holds: directions, frames, sizes, offsets, layers, warnings.
 - `sprite_to_png`: decode a DC6 or DCC to PNG, one frame or a sheet, optionally through a colour-shift table.
+- `cof_to_png`: composite a COF animation's component layers (DCC/DC6) in COF draw order into a PNG frame or sheet.
 - `png_to_dc6`, `png_to_dcc`: encode PNG frames as a DC6 or DCC against a palette.
 
 **Drops** (exact odds from a table set's treasure classes, 1.10 rules onward, and the chance to hit; see [docs/dropcalc.md](docs/dropcalc.md))

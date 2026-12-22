@@ -139,8 +139,8 @@ def test_tools_register_and_describe():
     for f in TOOLS.values():
         mcp.add_tool(f)
     listed = asyncio.run(mcp.list_tools())
-    assert [t.name for t in listed][:3] == ["sprite_info", "sprite_to_png", "png_to_dc6"]
-    assert [t.name for t in listed][3:] == (["png_to_dcc"] if tools_sprites.sprites_dcc else [])
+    assert [t.name for t in listed][:4] == ["sprite_info", "sprite_to_png", "cof_to_png", "png_to_dc6"]
+    assert [t.name for t in listed][4:] == (["png_to_dcc"] if tools_sprites.sprites_dcc else [])
     assert all(t.description and "\n        " not in t.description for t in listed)
 
 
@@ -175,7 +175,7 @@ def test_without_dcc_module(folder, monkeypatch):
     """What a build without sprites_dcc.py does, whether or not this one has it."""
     monkeypatch.setattr(tools_sprites, "sprites_dcc", None)
     made = tools_sprites.tools()
-    assert [f.__name__ for f in made] == ["sprite_info", "sprite_to_png", "png_to_dc6"]
+    assert [f.__name__ for f in made] == ["sprite_info", "sprite_to_png", "cof_to_png", "png_to_dc6"]
     assert all("no DCC support" in f.__doc__ for f in made[:2])
     dcc = folder / "walk.dcc"
     dcc.write_bytes(b"\x74\x06\x01" + bytes(40))
@@ -284,3 +284,56 @@ def test_trimmed():
     assert (t.width, t.height, t.offset_x, t.offset_y, t.pixels) == (2, 1, -1, 4, bytes([7, 8]))
     assert f.left + 1 == t.left and f.top + 1 == t.top
     assert sprites_png.trimmed(Frame(2, 2, 1, 1, bytes(4))).pixels == b"\0"
+
+
+@needs_pillow
+def test_cof_to_png_draw_order_and_sheet(folder):
+    from PIL import Image
+
+    pal_dir = str(folder / "palette")
+    pal = sprites.parse_palette(_palette_bytes())
+
+    # 2 layers: TR (comp 1) and RH (comp 5), 1 dir, 2 frames.
+    # Frame 0 draws TR then RH (RH on top); Frame 1 draws RH then TR (TR on top).
+    cof_dir = folder / "ba" / "COF"
+    tr_dir = folder / "ba" / "TR"
+    rh_dir = folder / "ba" / "RH"
+    for d in (cof_dir, tr_dir, rh_dir):
+        d.mkdir(parents=True)
+
+    cof_bytes = bytearray()
+    cof_bytes += struct.pack("<BBBB I 4i i", 2, 2, 1, 20, 0, -2, 2, -2, 2, 256)
+    cof_bytes += struct.pack("<BBBBB4s", 1, 1, 1, 0, 0, b"hth\0")  # TR
+    cof_bytes += struct.pack("<BBBBB4s", 5, 0, 0, 0, 0, b"hth\0")  # RH
+    cof_bytes += bytes([0, 0])  # triggers
+    cof_bytes += bytes([1, 5, 5, 1])  # frame 0: TR then RH; frame 1: RH then TR
+    cof_path = cof_dir / "banuhth.cof"
+    cof_path.write_bytes(bytes(cof_bytes))
+
+    tr_dc6 = tr_dir / "batrlitnuhth.dc6"
+    rh_dc6 = rh_dir / "barhlitnuhth.dc6"
+    tr_dc6.write_bytes(sprites.encode_dc6([[Frame(2, 2, 0, 1, bytes([10, 10, 10, 10])),
+                                            Frame(2, 2, 0, 1, bytes([10, 10, 10, 10]))]]))
+    rh_dc6.write_bytes(sprites.encode_dc6([[Frame(1, 1, 0, 0, bytes([20])),
+                                            Frame(1, 1, 0, 0, bytes([20]))]]))
+
+    # Single frame 0: RH (20) should overwrite TR (10) at (0, 0)
+    out0 = folder / "cof_f0.png"
+    res0 = TOOLS["cof_to_png"](str(cof_path), str(out0), "act1", direction=0, frame=0, palette_dir=pal_dir)
+    assert res0.startswith("Wrote") and "TR=batrlitnuhth.dc6" in res0 and "RH=barhlitnuhth.dc6" in res0
+    px0 = _rgba(Image.open(out0).convert("RGBA"))
+    assert px0[0] == (*pal[20], 255) and px0[1] == (*pal[10], 255)
+
+    # Single frame 1: TR (10) drawn after RH (20), so TR wins at (0, 0)
+    out1 = folder / "cof_f1.png"
+    res1 = TOOLS["cof_to_png"](str(cof_path), str(out1), "act1", direction=0, frame=1, palette_dir=pal_dir)
+    assert res1.startswith("Wrote")
+    px1 = _rgba(Image.open(out1).convert("RGBA"))
+    assert px1[0] == (*pal[10], 255)
+
+    # Whole direction sheet (2 frames side by side) + explicit component skip
+    sheet_out = folder / "cof_sheet.png"
+    res_s = TOOLS["cof_to_png"](str(cof_path), str(sheet_out), "act1", direction=0, components={"RH": ""},
+                                palette_dir=pal_dir)
+    assert res_s.startswith("Wrote") and "2 frames" in res_s and "Missing layers: RH" in res_s
+    assert Image.open(sheet_out).size == (4, 2)

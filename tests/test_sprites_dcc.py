@@ -127,7 +127,7 @@ def test_dcc_cell_limit_and_reduction():
 
 
 def test_sprite_info_and_tools(folder, monkeypatch):
-    assert [f.__name__ for f in tools_sprites.tools()] == ["sprite_info", "sprite_to_png", "png_to_dc6", "png_to_dcc"]
+    assert [f.__name__ for f in tools_sprites.tools()] == ["sprite_info", "sprite_to_png", "cof_to_png", "png_to_dc6", "png_to_dcc"]
     frames = [_fit([_solid(20, 30, d * 10 + n, -10, 2) for n in range(3)]) for d in range(4)]
     dcc = folder / "walk.dcc"
     dcc.write_bytes(sprites_dcc.encode_dcc(frames))
