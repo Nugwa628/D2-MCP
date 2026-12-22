@@ -1,7 +1,7 @@
 """
 The "archives" tool group: look inside the game's containers and string files on the user's own disk.
 
-- MPQ archives of the Diablo II era (format version 1): mpq_list, mpq_read, mpq_extract, mpq_create
+- MPQ archives of the Diablo II era (format version 1): mpq_list, mpq_stat, mpq_read, mpq_grep, mpq_extract, mpq_create
 - string tables (.tbl) and Resurrected's JSON strings: read_strings, tbl_to_json, json_to_tbl, check_strings
 - compiled tables (.bin): bin_table_info, read_bin_table (fields decoded with the 1.14d layouts of
   Nugwa628/d2-114d-codex; see archives_bin.py)
@@ -42,6 +42,10 @@ BIN_ROWS_ALL = 20             # ... and with every field
 BIN_REPLY_MAX = 24_000        # characters of one read_bin_table reply; it stops at a record boundary
 BIN_FILE_MAX = 32 << 20       # the largest 1.14d table is well under 1 MB
 TEXT_SHOWN = 400             # characters of one string shown in search results
+GREP_LIMIT_MAX = 1000
+GREP_FILES_MAX = 5000
+GREP_FILE_MAX = 16 << 20     # skip single text members larger than 16 MB
+GREP_TEXT_EXTS = (".txt", ".ini", ".cfg", ".csv", ".tsv", ".json", ".log", ".xml", ".toml")
 _MPQ_EXT = (".mpq",)
 _TABLE_NAMES = ("string", "expansionstring", "patchstring")
 SUPPORTED = ("stored, imploded (PKWARE DCL), and multi-compressed with zlib, bzip2, PKWARE, Huffman and ADPCM "
@@ -403,6 +407,151 @@ def mpq_create(src_dir: str, out_path: str, compression: str = "zlib", overwrite
     return (f"Wrote {out.resolve()}: {len(files):,} files plus (listfile), {_size(sum(map(len, files.values())))} "
             f"packed to {_size(out.stat().st_size)} with {compression}. Read back with this package's reader: every "
             "member is identical to its source file. Not tested in the game itself.")
+
+
+@_safe
+def mpq_stat(path: str, member: str, listfile: str | None = None) -> str:
+    """Inspect metadata for one member of an MPQ archive on the local disk without returning its full contents:
+    existence, block index, uncompressed and packed sizes, compression ratio, storage flags, locale, sector
+    compression methods, and whether it looks like text or a recognised binary format. path: the .mpq file.
+    member: the full name inside the archive, e.g. data\\global\\excel\\Skills.txt (case and slash direction don't
+    matter), or FileNNNNNNNN.xxx for an unnamed member. listfile: optional external list of member names.
+    Limits: MPQ format version 1 only, matching mpq_read."""
+    with _open(path, listfile) as archive:
+        m = archive.find(member)
+        if m is None:
+            near = archive.match("*" + member.replace("/", "\\").rsplit("\\", 1)[-1])[:8]
+            hint = (" Members with that file name: " + ", ".join(x.label for x in near) + "." if near
+                    else " mpq_list with a pattern shows what's there.")
+            return f"{archive.path.name} has no member named {member}.{hint}"
+        head = archive.read(m, max_bytes=4096)[:4096]
+        methods = archive.sector_methods(m)
+        packing = ", ".join(f"{k} x{v}" for k, v in sorted(methods.items()))
+        ratio = f"{(m.packed_size / m.size) * 100:.1f}%" if m.size else "n/a"
+        kind = "text" if _is_text(head) else f"binary ({_describe_binary(m.label, head, m.size)})"
+        lines = [
+            f"{m.label} in {archive.path.name}:",
+            f"  block: {m.block}, offset: {m.offset:#x}, flags: {m.flags:#010x}"
+            + (f", locale: {m.locale:#06x}" if m.locale else ""),
+            f"  size: {m.size:,} bytes ({_size(m.size)}), packed: {m.packed_size:,} bytes ({_size(m.packed_size)}, {ratio})",
+            f"  storage: {m.storage}" + (f"; sectors: {packing}" if packing else ""),
+            f"  kind: {kind}",
+        ]
+        return "\n".join(lines)
+
+
+def _grep_snippet(line: str, pos: int, match_len: int, context_chars: int) -> str:
+    if len(line) <= context_chars:
+        return line
+    half = max(1, (context_chars - match_len) // 2)
+    start = max(0, pos - half)
+    end = min(len(line), start + context_chars)
+    start = max(0, end - context_chars)
+    prefix = "..." if start > 0 else ""
+    suffix = "..." if end < len(line) else ""
+    return f"{prefix}{line[start:end]}{suffix}"
+
+
+@_safe
+def mpq_grep(path: str, query: str, pattern: str | None = None, case_sensitive: bool = False,
+             limit: int = 100, max_files: int = 500, context_chars: int = 160,
+             listfile: str | None = None) -> str:
+    """Search for text across members inside an MPQ archive on the local disk without extracting them first. Useful
+    for tracing a skill, missile, monster token, sound or string key across data\\global\\excel\\*.txt in one call.
+    path: the .mpq file. query: non-empty substring to search for. pattern: optional member filter (shell wildcards
+    like data\\global\\excel\\*.txt or a substring; case and slash direction don't matter). Without pattern, only
+    text-like extensions (.txt, .ini, .cfg, .csv, .tsv, .json, .log, .xml, .toml) are scanned so large binary assets
+    are skipped automatically. Binary members containing NUL bytes and members over 16 MB are always skipped.
+    case_sensitive: exact case when True (default False). limit: max matches returned, 1 to 1000 (default 100).
+    max_files: max members scanned, 1 to 5000 (default 500). context_chars: clip wide lines (such as 250-column
+    Excel rows) around the match and include the first TSV column as a row label. listfile: optional external list
+    of member names. Limits: MPQ format version 1 only."""
+    if not isinstance(query, str) or not query:
+        return "Couldn't do that: query must be a non-empty string."
+    limit = max(1, min(int(limit), GREP_LIMIT_MAX))
+    max_files = max(1, min(int(max_files), GREP_FILES_MAX))
+    context_chars = max(40, min(int(context_chars), 1000))
+    needle = query if case_sensitive else query.lower()
+
+    with _open(path, listfile) as archive:
+        candidates = archive.match(pattern)
+        if pattern is None:
+            candidates = [m for m in candidates if m.label.lower().endswith(GREP_TEXT_EXTS)]
+        if not candidates:
+            return (f"{archive.path.name}: no matching text members to search"
+                    + (f" for pattern '{pattern}'." if pattern else ".")
+                    + f" {_names_line(archive)}")
+
+        scanned = 0
+        files_matched = 0
+        matches: list[str] = []
+        truncated_files = False
+        truncated_matches = False
+        skipped_binary = 0
+        skipped_large = 0
+
+        for m in candidates:
+            if scanned >= max_files:
+                truncated_files = True
+                break
+            if m.size > GREP_FILE_MAX:
+                skipped_large += 1
+                continue
+            try:
+                head = archive.read(m, max_bytes=4096)[:4096]
+            except (mpq.MpqError, CodecError):
+                continue
+            if not _is_text(head):
+                skipped_binary += 1
+                continue
+            scanned += 1
+            try:
+                raw = archive.read(m)
+            except (mpq.MpqError, CodecError):
+                continue
+            text, _enc = _decode_text(raw)
+            file_had_match = False
+            for line_no, raw_line in enumerate(text.splitlines(), 1):
+                hay = raw_line if case_sensitive else raw_line.lower()
+                pos = hay.find(needle)
+                if pos < 0:
+                    continue
+                if not file_had_match:
+                    file_had_match = True
+                    files_matched += 1
+                row_tag = ""
+                if "\t" in raw_line:
+                    first = raw_line.split("\t", 1)[0].strip()
+                    if first and len(first) <= 48:
+                        row_tag = f" [{first}]"
+                snippet = _grep_snippet(raw_line, pos, len(needle), context_chars)
+                matches.append(f"{m.label}:{line_no}{row_tag}: {snippet}")
+                if len(matches) >= limit:
+                    truncated_matches = True
+                    break
+            if truncated_matches:
+                break
+
+        summary = [
+            f"{archive.path.name}: {len(matches):,} match(es) for {query!r} across {files_matched:,} of "
+            f"{scanned:,} text file(s) scanned"
+            + (f" (pattern '{pattern}')" if pattern else "")
+            + "."
+        ]
+        notes = []
+        if skipped_binary:
+            notes.append(f"skipped {skipped_binary:,} binary")
+        if skipped_large:
+            notes.append(f"skipped {skipped_large:,} >16 MB")
+        if truncated_matches:
+            notes.append(f"stopped at limit={limit}")
+        if truncated_files:
+            notes.append(f"stopped at max_files={max_files}")
+        if notes:
+            summary.append("Note: " + "; ".join(notes) + ".")
+        if not matches:
+            return "\n".join(summary)
+        return "\n".join(summary + matches)
 
 
 # ----------------------------------------------------------------------
@@ -970,5 +1119,5 @@ def read_bin_table(path: str, member: str | None = None, start: int = 0, limit: 
 
 def tools() -> list[Callable]:
     """The group's tools, in the order to register them."""
-    return [mpq_list, mpq_read, mpq_extract, mpq_create, read_strings, tbl_to_json, json_to_tbl, check_strings,
-            bin_table_info, read_bin_table]
+    return [mpq_list, mpq_stat, mpq_read, mpq_grep, mpq_extract, mpq_create, read_strings, tbl_to_json, json_to_tbl,
+            check_strings, bin_table_info, read_bin_table]

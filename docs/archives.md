@@ -3,7 +3,9 @@
 **Archives** (the game's MPQ archives and string files on your own disk)
 
 - `mpq_list`: what's inside an MPQ: header facts, counts by file type, then members with size, packed size and storage.
+- `mpq_stat`: metadata for one member (block index, size, packed size, compression ratio, storage flags, sector methods, text vs binary kind) without reading its full contents.
 - `mpq_read`: one member: text members (the `.txt` tables, lists) as text in pages, binary ones as a summary and a hex dump.
+- `mpq_grep`: search text across members of an MPQ (defaults to text-like extensions and skips binary files, clips wide TSV lines with a row label).
 - `mpq_extract`: write one member, or every member matching a pattern, into a folder, keeping the folder structure.
 - `mpq_create`: pack a folder into a new MPQ (format version 1), then read it back and compare every member.
 - `read_strings`: look up a string by key or number, or search text, in `string.tbl`, `expansionstring.tbl`,

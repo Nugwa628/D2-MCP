@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="#tools"><img alt="45 tools" src="https://img.shields.io/badge/tools-45-8f3131?style=for-the-badge"></a>
+  <a href="#tools"><img alt="47 tools" src="https://img.shields.io/badge/tools-47-8f3131?style=for-the-badge"></a>
   <a href="https://github.com/diablo2org/D2-MCP/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/diablo2org/D2-MCP?style=for-the-badge&color=e0731f"></a>
   <a href="pyproject.toml"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776ab?style=for-the-badge"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge"></a>
@@ -97,7 +97,7 @@ It offers every tool below except the mod check, archive, sprite and save tools,
 
 **Archives** (MPQ archives and string tables on your own disk; see [docs/archives.md](docs/archives.md))
 
-- `mpq_list`, `mpq_read`, `mpq_extract`: list an MPQ, read one file in it, or extract files by name or pattern.
+- `mpq_list`, `mpq_stat`, `mpq_read`, `mpq_grep`, `mpq_extract`: list an MPQ, inspect one member's metadata, read a member, grep across text members, or extract files by name or pattern.
 - `mpq_create`: build an MPQ from a folder.
 - `read_strings`: look up or search the game's strings in `.tbl` files or an MPQ.
 - `tbl_to_json`, `json_to_tbl`: convert a string table to editable JSON and back.

@@ -520,9 +520,9 @@ def test_tools_register_on_a_server_and_never_raise(tmp_path):
     for f in tools.tools():
         server.add_tool(f)
     listed = asyncio.run(server.list_tools())
-    assert [t.name for t in listed] == ["mpq_list", "mpq_read", "mpq_extract", "mpq_create", "read_strings",
-                                        "tbl_to_json", "json_to_tbl", "check_strings", "bin_table_info",
-                                        "read_bin_table"]
+    assert [t.name for t in listed] == ["mpq_list", "mpq_stat", "mpq_read", "mpq_grep", "mpq_extract", "mpq_create",
+                                        "read_strings", "tbl_to_json", "json_to_tbl", "check_strings",
+                                        "bin_table_info", "read_bin_table"]
     assert all(t.description and len(t.description) > 200 for t in listed)
     by_name = {t.name: t for t in listed}
     assert by_name["mpq_read"].inputSchema["required"] == ["path", "member"]
@@ -542,3 +542,48 @@ def test_tools_register_on_a_server_and_never_raise(tmp_path):
             n = f.__wrapped__.__code__.co_argcount - len(f.__wrapped__.__defaults__ or ())
             reply = f(*args[:n], *(["x"] * (n - 2)))
             assert isinstance(reply, str) and reply
+
+
+def test_tool_mpq_stat(tmp_path):
+    g = make_game(tmp_path)
+    out = tools.mpq_stat(g["base"], "data/global/excel/things.txt")
+    assert "data\\global\\excel\\Things.txt" in out
+    assert "size:" in out and "packed:" in out and "kind: text" in out
+    bin_out = tools.mpq_stat(g["base"], "data\\global\\excel\\things.bin")
+    assert "binary (compiled table" in bin_out
+    miss = tools.mpq_stat(g["base"], "data\\global\\excel\\nope.txt")
+    assert "has no member named" in miss
+
+
+def test_tool_mpq_grep(tmp_path):
+    wide_row = "Fireball\t" + "\t".join(f"col{i}" for i in range(40)) + "\tMAGIC_NEEDLE_HERE\tend"
+    archive = tmp_path / "grep.mpq"
+    mpq.write_mpq(
+        archive,
+        {
+            "data\\global\\excel\\skills.txt": f"skill\trest\r\n{wide_row}\r\nIceBolt\tfoo\r\n".encode(),
+            "data\\global\\excel\\misc.txt": b"name\tcode\r\nPotion\thp1\r\nmagic_needle_here\tmp1\r\n",
+            "data\\global\\sfx\\hit.wav": b"RIFF\x00\x00\x00\x00WAVEmagic_needle_here\x00\x00",
+        },
+        compression="zlib",
+    )
+    out = tools.mpq_grep(str(archive), "magic_needle_here")
+    assert "2 match(es)" in out
+    assert "[Fireball]" in out and "..." in out
+    assert "misc.txt:3 [magic_needle_here]" in out
+    assert "hit.wav" not in out
+
+    # Case-sensitive matches only exact case
+    cs = tools.mpq_grep(str(archive), "MAGIC_NEEDLE_HERE", case_sensitive=True)
+    assert "1 match(es)" in cs and "skills.txt:2" in cs
+
+    # Pattern filter narrows files and skips binary even when pattern matches .wav
+    only_skills = tools.mpq_grep(str(archive), "magic_needle_here", pattern="*skills*")
+    assert "1 match(es)" in only_skills and "misc.txt" not in only_skills
+    wav_scan = tools.mpq_grep(str(archive), "magic_needle_here", pattern="*.wav")
+    assert "0 match(es)" in wav_scan and "skipped 1 binary" in wav_scan
+
+    # Limit truncation and empty query validation
+    limited = tools.mpq_grep(str(archive), "magic_needle_here", limit=1)
+    assert "stopped at limit=1" in limited
+    assert tools.mpq_grep(str(archive), "").startswith("Couldn't do that")
